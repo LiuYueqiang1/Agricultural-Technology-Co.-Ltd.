@@ -17,7 +17,7 @@ async function start() {
     window.PUBLIC_QUOTES = catalog;
     window.QUOTE_BACKEND = {mode:'real',catalogUrl:'/api/quote-catalog',quoteUrl:'/api/quote'};
     window.QUOTE_LIVE_URL = 'https://xydf.com.cn/quote/';
-    await import('./selector.js?v=20261115-01');
+    await import('./selector.js?v=20261115-02');
     document.getElementById('quote-workspace').hidden = false;
     document.querySelector('.mobile-quote-bar').hidden = false;
     panel.hidden = true;

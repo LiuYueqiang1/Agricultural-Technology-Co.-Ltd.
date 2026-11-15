@@ -1,5 +1,6 @@
 import {calculate,units,validConfiguration,unitPricePerSqm,resizeLayers,MAX_LAYERS,specificationRules,resolveMaterial,layerPosition,materialAllowed,layerPlacementIssues,editLayers,materialGsmValues,chooseAccessory,calculateOrder,validOrder,cloneConfiguration,MAX_ORDER_ITEMS} from './quote-engine.mjs';
 import {makeQuoteSnapshot,quoteTableHTML,quoteTableRows,quoteCSV,quoteImageFile,quotePriceFormula,quoteFormulaRate,quoteOrderSummary,QUOTE_FORMAT_VERSION} from './quote-export.mjs';
+import {installAutomaticPrices} from './automatic-prices.mjs?v=20261115-02';
 
 let catalog=window.PUBLIC_QUOTES;
 const priceBackend=window.QUOTE_BACKEND||null;
@@ -15,7 +16,7 @@ let order={schemaVersion:2,items:[firstItem],activeItemId:firstItem.id};
 let config=firstItem.configuration;
 let orderResult=calculateOrder(order,catalog),result=orderResult.rows[0].result,toastTimer,layerPage=0,pickerLayerId=null,pickerCategory='',dialogAction=null;
 let reviewedQuote=null,reviewedOrder=null,exportBusy=false,reviewBusy=false,refreshBusy=false,copyBusy=false,reviewRequest=0;
-let priceStale=false,lastPriceError='';
+let priceStale=false,lastPriceError='',lastPriceCheckedAt=new Date();
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=value=>typeof value!=='number'||!Number.isFinite(value)?'待确认':'¥'+new Intl.NumberFormat('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}).format(value);
@@ -33,9 +34,11 @@ function renderPriceSource(){
   const modeName=catalog.demoMode?'演示':'正式';
   $('#price-source-title').textContent=priceBackend?`${modeName}区联网报价 · ${catalog.version}`:managed?`${modeName}区离线价格副本 · ${catalog.version}`:'离线演示价格';
   const at=source?.activatedAt?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',dateStyle:'short',timeStyle:'short'}).format(new Date(source.activatedAt)):'';
-  const normal=managed&&!source.hasActive?'尚无已生效价格，请先到管理台填写并核对生效。':priceBackend?`只读取已生效价格${at?'，生效于'+at:''}。草稿不参与报价，预览及导出前会在后台重新核价。`:managed?`此文件使用下载时的价格${at?'（'+at+'）':''}，不会自动更新；需要最新价格请打开联网报价。`:'本文件的演示价格仅供体验；使用后台已生效价格，请打开联网报价。';
-  $('#price-source-status').textContent=lastPriceError||normal;
-  $('#refresh-active-prices').hidden=!priceBackend;$('#refresh-active-prices').disabled=refreshBusy||reviewBusy||exportBusy;
+  const checkedAt=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(lastPriceCheckedAt);
+  const normal=managed&&!source.hasActive?'尚无已生效价格，请先到管理台填写并核对生效。':priceBackend?`已自动读取生效价格 · 最近检查 ${checkedAt}（北京时间）${at?' · 生效于'+at:''}。返回页面时自动检查，草稿不参与报价；预览及导出前会重新核价。`:managed?`此文件使用下载时的价格${at?'（'+at+'）':''}，不会自动更新；需要最新价格请打开联网报价。`:'本文件的演示价格仅供体验；使用后台已生效价格，请打开联网报价。';
+  $('#price-source-status').textContent=refreshBusy?'正在自动检查最新生效价格…':lastPriceError||normal;
+  $('#refresh-active-prices').hidden=!priceBackend||!lastPriceError;$('#refresh-active-prices').disabled=refreshBusy||reviewBusy||exportBusy;
+  $('#refresh-active-prices').textContent='重新获取价格';
   $('#download-active-preview').hidden=true;
   $('#back-management').hidden=true;
   $('#open-live-quote').hidden=!!priceBackend||!liveUrl;if(liveUrl)$('#open-live-quote').href=liveUrl;
@@ -59,18 +62,19 @@ async function verifiedQuote(snapshotOrder){
   if(!data.quote||data.quote.verifiedBy!=='server'||data.quote.priceSource?.token!==catalog.priceSource?.token)throw new Error('后台核价版本不一致，请刷新价格后重新核对。');
   return data.quote;
 }
-async function refreshActivePrices(){
+async function refreshActivePrices({automatic=false}={}){
   if(!priceBackend||refreshBusy||reviewBusy||exportBusy||copyBusy)return;
-  refreshBusy=true;lastPriceError='正在读取后台当前生效价格…';renderPriceSource();
+  refreshBusy=true;lastPriceError='';renderPriceSource();
   try{
     const data=await priceRequest(priceBackend.catalogUrl),next=data.catalog;
     if(next?.priceSource?.kind!=='managed-active'||next.priceSource.mode!==priceBackend.mode||!Array.isArray(next.materials)||!Array.isArray(next.accessories)||!next.processing)throw new Error('价格数据不兼容，请联系维护。');
-    const previous=catalog.priceSource?.token;catalog=next;priceStale=false;lastPriceError='';renderNewLayerOptions();update(true);renderAccessories();
-    notify(previous===next.priceSource.token?'已核对，当前仍为'+catalog.version:'已更新为'+catalog.version+'，原配置保留，请重新核对金额。');
-  }catch(error){priceStale=true;lastPriceError=error.message;notify(error.message);}
+    const previous=catalog.priceSource?.token;catalog=next;priceStale=false;lastPriceError='';lastPriceCheckedAt=new Date();
+    if(previous!==next.priceSource.token){renderNewLayerOptions();update(true);renderAccessories();notify('已更新为'+catalog.version+'，原配置保留，请重新核对金额。');}
+    else if(!automatic)notify('已核对，当前仍为'+catalog.version);
+  }catch(error){priceStale=true;lastPriceError=error.message;if(!automatic)notify(error.message);}
   finally{refreshBusy=false;renderPriceSource();}
 }
-$('#refresh-active-prices').addEventListener('click',refreshActivePrices);
+$('#refresh-active-prices').addEventListener('click',()=>refreshActivePrices());
 
 function activeItem(){return order.items.find(item=>item.id===order.activeItemId)||order.items[0];}
 function syncActiveItem(){activeItem().configuration=config;}
@@ -504,3 +508,4 @@ $('#remove-order-item').addEventListener('click',()=>{
 function renderNewLayerOptions(){const chosen=$('#new-layer-material').value||'cotton500';$('#new-layer-material').innerHTML=catalog.materials.filter(m=>materialAllowed(m,'inner')&&m.selectable!==false).map(m=>`<option value="${esc(m.id)}" ${m.id===chosen?'selected':''}>${esc(m.name)}</option>`).join('');}
 renderNewLayerOptions();
 update(true);renderAccessories();
+if(priceBackend)installAutomaticPrices({refresh:refreshActivePrices,isBusy:()=>refreshBusy||reviewBusy||exportBusy||copyBusy||Boolean(document.querySelector('dialog[open]'))||Boolean(document.activeElement?.matches('input,select,textarea'))});

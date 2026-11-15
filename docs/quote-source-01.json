@@ -1,0 +1,10 @@
+{
+  "date": "2026-11-15",
+  "dialogue": "01",
+  "sourceHandoff": "xydf-web-deployment-handoff-032.md",
+  "sourceRepository": "LiuYueqiang1/xydf-product-selector",
+  "sourceCommit": "6cf8d219149aee9e11e013c714ce396c2b69cf2f",
+  "engineSourceCommit": "2be05fca3b5f0a072e07589dde2a95af8dd1dde6",
+  "quoteFormatVersion": 23,
+  "scope": "Customer quotation interface and matching server calculation only; approved prices are supplied at runtime."
+}

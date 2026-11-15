@@ -1,0 +1,24 @@
+[Unit]
+Description=XYDF public quotation service
+After=network.target
+
+[Service]
+Type=simple
+User=xydf-quote
+Group=xydf-quote
+EnvironmentFile=/etc/xydf-quote.env
+ExecStart=/opt/xydf-node/current/bin/node /var/www/xydf/current/server/server.mjs
+Restart=on-failure
+RestartSec=3
+StateDirectory=xydf-quote
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/xydf-quote
+UMask=0077
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

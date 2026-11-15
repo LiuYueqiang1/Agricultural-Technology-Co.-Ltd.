@@ -63,7 +63,7 @@ figure, h1, h2, h3, p { margin-top: 0; }
 .brand__copy { display: grid; line-height: 1.25; }
 .brand__copy strong { font-size: 18px; letter-spacing: .06em; }
 .brand__copy small { margin-top: 4px; color: currentColor; opacity: .7; font-size: 12px; letter-spacing: .13em; }
-.desktop-nav { display: flex; justify-content: center; gap: clamp(18px, 2vw, 34px); }
+.desktop-nav { display: flex; justify-content: center; gap: clamp(12px, 1.4vw, 28px); white-space: nowrap; }
 .desktop-nav a { position: relative; font-size: 15px; letter-spacing: .05em; }
 .desktop-nav a::after {
   content: ""; position: absolute; left: 0; right: 100%; bottom: -10px; height: 2px;

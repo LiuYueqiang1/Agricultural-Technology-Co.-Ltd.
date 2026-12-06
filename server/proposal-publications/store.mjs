@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { canonical, digest, PROTOCOL, PushError, validateEvent } from "./protocol.mjs";
+import { readCustomerPublication } from "./customer-access.mjs";
 
 export class PublicationStore {
   constructor(file) {
@@ -44,5 +45,6 @@ export class PublicationStore {
     return { protocol: PROTOCOL, eventId: event.eventId, proposalId: p.id, number: p.proposal.number,
       revision: stored.revision, digest: stored.digest, storedAt: stored.stored_at, duplicate, readbackVerified: true };
   }
+  readForCustomer(input, now) { return readCustomerPublication(this.db, input, now); }
   close() { this.db.close(); }
 }

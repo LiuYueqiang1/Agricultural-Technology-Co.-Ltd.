@@ -1,0 +1,15 @@
+{
+  "revision": "081",
+  "rendererCommit": "97dd69f22d6181e57b171e4960c27db56e52ad63",
+  "rendererFiles": [
+    "app/customer-proposal/partner-review.tsx",
+    "app/quote-image-downloads.tsx",
+    "lib/quote-proposal-document.ts",
+    "lib/partner-quote-document.ts",
+    "lib/quote-downloads.ts"
+  ],
+  "assets": [
+    "viewer-5IOMWQ7O.js",
+    "viewer-3IHM3IX5.css"
+  ]
+}

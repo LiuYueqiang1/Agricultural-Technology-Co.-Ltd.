@@ -77,11 +77,16 @@ nginx -t
 systemctl reload nginx
 # Nginx reload returns before replacement workers necessarily accept connections.
 # Probe with fresh connections; do not roll back on an old worker's transient 404.
-for task_attempt in 1 2 3 4 5; do
-  if curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/quote-test-073/ >/dev/null 2>&1; then break; fi
+task_ready=0
+for task_attempt in $(seq 1 15); do
+  if curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/quote-test-073/ >/dev/null 2>&1; then
+    task_ready=$((task_ready+1))
+    if test "$task_ready" -ge 3; then break; fi
+  else task_ready=0
+  fi
   sleep 1
 done
-curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/quote-test-073/ >/dev/null
+test "$task_ready" -ge 3
 curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/api/quote-health
 curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/api/proposal-push-health
 test "$(sha256sum /var/lib/xydf-quote/catalog.json | cut -d' ' -f1)" = "$task_catalog_before"

@@ -60,10 +60,10 @@ task_switched=1
 systemctl daemon-reload
 systemctl restart xydf-proposal-push-080
 for task_attempt in 1 2 3 4 5; do
-  if curl -fsS http://127.0.0.1:8793/quote-test-073/ >/dev/null; then break; fi
+  if curl --noproxy '*' -fsS http://127.0.0.1:8793/quote-test-073/ >/dev/null 2>&1; then break; fi
   sleep 1
 done
-curl -fsS http://127.0.0.1:8793/quote-test-073/ >/dev/null
+curl --noproxy '*' -fsS http://127.0.0.1:8793/quote-test-073/ >/dev/null
 install -m 0644 "$task_stage/deploy/customer-viewer-081/nginx-snippet.conf" /etc/nginx/snippets/xydf-proposal-viewer-081.conf
 /opt/xydf-node/current/bin/node --input-type=module -e '
 import fs from "node:fs";
@@ -75,9 +75,15 @@ fs.writeFileSync(file+".081-next",old.replace(anchor,anchor+"\n"+addition),{mode
 fs.renameSync(file+".081-next",file);'
 nginx -t
 systemctl reload nginx
-curl -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/quote-test-073/ >/dev/null
-curl -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/api/quote-health
-curl -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/api/proposal-push-health
+# Nginx reload returns before replacement workers necessarily accept connections.
+# Probe with fresh connections; do not roll back on an old worker's transient 404.
+for task_attempt in 1 2 3 4 5; do
+  if curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/quote-test-073/ >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/quote-test-073/ >/dev/null
+curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/api/quote-health
+curl --noproxy '*' -fsS --resolve xydf.com.cn:443:127.0.0.1 https://xydf.com.cn/api/proposal-push-health
 test "$(sha256sum /var/lib/xydf-quote/catalog.json | cut -d' ' -f1)" = "$task_catalog_before"
 test "$(systemctl show xydf-quote -p MainPID --value)" = "$task_quote_pid"
 systemctl is-active nginx xydf-quote xydf-proposal-push-080

@@ -1,0 +1,28 @@
+[Unit]
+Description=XYDF 070 synthetic proposal push receiver
+After=network.target
+
+[Service]
+Type=simple
+User=xydf-proposal-push
+Group=xydf-proposal-push
+WorkingDirectory=/opt/xydf-proposal-push-080/current
+EnvironmentFile=/etc/xydf-proposal-push-080.env
+Environment=XYDF_PROPOSAL_DB=/var/lib/xydf-proposal-push-080/publications.sqlite
+Environment=XYDF_PROPOSAL_PUSH_PORT=8793
+ExecStart=/opt/xydf-node/current/bin/node /opt/xydf-proposal-push-080/current/server.mjs
+Restart=on-failure
+RestartSec=3
+StateDirectory=xydf-proposal-push-080
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/xydf-proposal-push-080
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target
